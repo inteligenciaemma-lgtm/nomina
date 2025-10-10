@@ -1,0 +1,21 @@
+# Traefik Users Configuration for Nomina Colombia AI
+# Secure authentication for dashboard access
+
+[http.middlewares]
+  [http.middlewares.dashboard-auth.basicAuth]
+    users = [
+      "admin:$apr1$8Go.tWBI$HnSv5dH4/E/Ji3krH6VCh/",
+    ]
+
+# Additional security middleware
+[http.middlewares.security-headers.headers]
+  sslRedirect = true
+  forceSTSHeader = true
+  stsIncludeSubdomains = true
+  stsPreload = true
+  stsSeconds = 31536000
+  browserXssFilter = true
+  contentTypeNosniff = true
+  frameDeny = true
+  customFrameOptionsValue = "SAMEORIGIN"
+  contentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:;"

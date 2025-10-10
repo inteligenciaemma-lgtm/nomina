@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Empleados</title>
+    <script>
+    async function testEmpleados() {
+        try {
+            // Login
+            const loginResponse = await fetch('https://nomina.agentesia.cloud/api/auth/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    email: 'admin@nomina.com',
+                    password: 'admin123'
+                })
+            });
+
+            const loginData = await loginResponse.json();
+            console.log('Login response:', loginData);
+
+            if (loginData.user && loginData.accessToken) {
+                // Get empleados
+                const empleadosResponse = await fetch('https://nomina.agentesia.cloud/api/empleados', {
+                    headers: {
+                        'Authorization': `Bearer ${loginData.accessToken}`
+                    }
+                });
+
+                const empleadosData = await empleadosResponse.json();
+                console.log('Empleados response:', empleadosData);
+
+                document.getElementById('result').innerHTML = `
+                    <h2>Resultados:</h2>
+                    <p>Login: ${loginData.user ? 'Exitoso' : 'Fallido'}</p>
+                    <p>Empleados: ${empleadosData.success ? empleadosData.data.length : 'Error'}</p>
+                    <pre>${JSON.stringify(empleadosData, null, 2)}</pre>
+                `;
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            document.getElementById('result').innerHTML = `<p>Error: ${error.message}</p>`;
+        }
+    }
+    </script>
+</head>
+<body>
+    <h1>Test de Empleados</h1>
+    <button onclick="testEmpleados()">Probar</button>
+    <div id="result"></div>
+</body>
+</html>

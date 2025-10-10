@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Empleados - Sistema de Nómina</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .neon-blue {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        .hover-scale {
+            transition: transform 0.2s ease;
+        }
+        .hover-scale:hover {
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-white" x-data="employeesApp()">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 glass-morphism border-r border-gray-700">
+            <div class="p-6">
+                <div class="flex items-center space-x-3 mb-8">
+                    <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-users text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">NominaTech</h1>
+                        <p class="text-xs text-gray-400">Sistema de Nómina</p>
+                    </div>
+                </div>
+
+                <nav class="space-y-2">
+                    <a href="dashboard.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-home w-5"></i>
+                        <span>Dashboard</span>
+                    </a>
+                    <a href="employees.html" class="flex items-center space-x-3 px-4 py-3 bg-blue-600 text-white rounded-lg">
+                        <i class="fas fa-users w-5"></i>
+                        <span>Empleados</span>
+                    </a>
+                    <a href="payroll.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-money-check-alt w-5"></i>
+                        <span>Nómina</span>
+                    </a>
+                    <a href="statistics.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-chart-bar w-5"></i>
+                        <span>Estadísticas</span>
+                    </a>
+                    <a href="reports.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-file-invoice-dollar w-5"></i>
+                        <span>Informes</span>
+                    </a>
+                    <a href="settings.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-cog w-5"></i>
+                        <span>Configuración</span>
+                    </a>
+                </nav>
+            </div>
+
+            <div class="absolute bottom-0 w-64 p-6 border-t border-gray-700">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center">
+                        <i class="fas fa-user text-white"></i>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-sm font-medium text-white" x-text="currentUser.name"></p>
+                        <p class="text-xs text-gray-400" x-text="currentUser.role"></p>
+                    </div>
+                    <button @click="logout()" class="text-gray-400 hover:text-white transition-colors">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-auto">
+            <!-- Header -->
+            <header class="glass-morphism border-b border-gray-700 px-8 py-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-3xl font-bold text-white mb-2">Gestión de Empleados</h2>
+                        <p class="text-gray-400">Administra la información de los empleados de la empresa</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-right">
+                            <p class="text-sm text-gray-400">Período Actual</p>
+                            <p class="text-lg font-semibold text-white">Octubre 2025</p>
+                        </div>
+                        <button @click="showAddModal = true" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 px-6 py-3 rounded-lg font-semibold transition-all duration-200 neon-blue">
+                            <i class="fas fa-plus mr-2"></i>Nuevo Empleado
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Stats Cards -->
+            <div class="p-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-users text-blue-400"></i>
+                            </div>
+                            <span class="text-green-400 text-sm font-semibold" x-text="statsChange.employees > 0 ? `+${statsChange.employees}%` : `${statsChange.employees}%`">
+                                <i class="fas fa-arrow-up mr-1"></i>
+                                <span x-text="statsChange.employees > 0 ? `+${statsChange.employees}%` : `${statsChange.employees}%`"></span>
+                            </span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.employees">0</h3>
+                        <p class="text-gray-400 text-sm">Total Empleados</p>
+                    </div>
+
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-green-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-user-check text-green-400"></i>
+                            </div>
+                            <span class="text-blue-400 text-sm font-semibold" x-text="`${Math.round((stats.active / stats.employees) * 100)}%`"></span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.active">0</h3>
+                        <p class="text-gray-400 text-sm">Empleados Activos</p>
+                    </div>
+
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-yellow-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-umbrella-beach text-yellow-400"></i>
+                            </div>
+                            <span class="text-yellow-400 text-sm font-semibold" x-text="`${Math.round((stats.vacation / stats.employees) * 100)}%`"></span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.vacation">0</h3>
+                        <p class="text-gray-400 text-sm">En Vacaciones</p>
+                    </div>
+
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-purple-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-user-plus text-purple-400"></i>
+                            </div>
+                            <span class="text-purple-400 text-sm font-semibold" x-text="statsChange.new > 0 ? `+${statsChange.new}%` : `${statsChange.new}%`">
+                                <i class="fas fa-arrow-up mr-1"></i>
+                                <span x-text="statsChange.new > 0 ? `+${statsChange.new}%` : `${statsChange.new}%`"></span>
+                            </span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.new">0</h3>
+                        <p class="text-gray-400 text-sm">Nuevos este Mes</p>
+                    </div>
+                </div>
+
+                <!-- Search and Filters -->
+                <div class="glass-morphism rounded-xl p-6 mb-8">
+                    <div class="flex flex-col lg:flex-row gap-4">
+                        <div class="flex-1 relative">
+                            <input type="text" x-model="searchTerm" @input="filterEmployees()" placeholder="Buscar empleados..." class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 pl-12 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                            <i class="fas fa-search absolute left-4 top-4 text-gray-400"></i>
+                        </div>
+                        <select x-model="filterDepartment" @change="filterEmployees()" class="bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                            <option value="">Todos los Departamentos</option>
+                            <option value="Tecnología">Tecnología</option>
+                            <option value="Recursos Humanos">Recursos Humanos</option>
+                            <option value="Finanzas">Finanzas</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="Ventas">Ventas</option>
+                        </select>
+                        <select x-model="filterStatus" @change="filterEmployees()" class="bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                            <option value="">Todos los Estados</option>
+                            <option value="Activo">Activo</option>
+                            <option value="Inactivo">Inactivo</option>
+                            <option value="Vacaciones">Vacaciones</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Employees Table -->
+                <div class="glass-morphism rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-800/50 border-b border-gray-700">
+                                <tr>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Empleado</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Departamento</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Cargo</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Salario</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Estado</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Contrato</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-700">
+                                <template x-for="employee in filteredEmployees" :key="employee.id">
+                                    <tr class="hover:bg-white/5 transition-colors">
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="flex items-center">
+                                                <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full flex items-center justify-center">
+                                                    <span class="text-white font-semibold" x-text="employee.iniciales"></span>
+                                                </div>
+                                                <div class="ml-4">
+                                                    <div class="text-sm font-medium text-white" x-text="employee.nombre"></div>
+                                                    <div class="text-sm text-gray-400" x-text="employee.identificacion"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm text-white" x-text="employee.departamento"></div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm text-white" x-text="employee.cargo"></div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm text-white" x-text="formatCurrency(employee.salario)"></div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full"
+                                                  :class="getEmployeeStatusClass(employee.estado)"
+                                                  x-text="employee.estado"></span>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <div class="text-sm text-gray-300" x-text="employee.tipoContrato"></div>
+                                            <div class="text-xs text-gray-500" x-text="employee.fechaContrato"></div>
+                                        </td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                            <button @click="editEmployee(employee)" class="text-blue-400 hover:text-blue-300 mr-3">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button @click="viewEmployee(employee)" class="text-green-400 hover:text-green-300 mr-3">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <button @click="deleteEmployee(employee.id)" class="text-red-400 hover:text-red-300">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="bg-gray-800/50 px-6 py-4 flex items-center justify-between border-t border-gray-700">
+                        <div class="text-sm text-gray-400">
+                            Mostrando <span x-text="filteredEmployees.length"></span> de <span x-text="employees.length"></span> empleados
+                        </div>
+                        <div class="flex space-x-2">
+                            <button @click="previousPage()" :disabled="currentPage === 1" class="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 disabled:opacity-50">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <span class="px-3 py-1 text-gray-300">
+                                Página <span x-text="currentPage"></span>
+                            </span>
+                            <button @click="nextPage()" :disabled="currentPage * itemsPerPage >= filteredEmployees.length" class="px-3 py-1 bg-gray-700 text-white rounded hover:bg-gray-600 disabled:opacity-50">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Employee Modal -->
+    <div x-show="showAddModal" x-transition class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" style="display: none;">
+        <div class="glass-morphism rounded-xl p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-2xl font-bold text-white mb-6">Nuevo Empleado</h3>
+            <form @submit.prevent="addEmployee()">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Nombres Completos</label>
+                        <input type="text" x-model="newEmployee.nombre" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Identificación</label>
+                        <input type="text" x-model="newEmployee.identificacion" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Departamento</label>
+                        <select x-model="newEmployee.departamento" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                            <option value="">Seleccionar...</option>
+                            <option value="Tecnología">Tecnología</option>
+                            <option value="Recursos Humanos">Recursos Humanos</option>
+                            <option value="Finanzas">Finanzas</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="Ventas">Ventas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Cargo</label>
+                        <input type="text" x-model="newEmployee.cargo" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Salario Base</label>
+                        <input type="number" x-model="newEmployee.salario" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Tipo de Contrato</label>
+                        <select x-model="newEmployee.tipoContrato" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                            <option value="">Seleccionar...</option>
+                            <option value="Término Fijo">Término Fijo</option>
+                            <option value="Término Indefinido">Término Indefinido</option>
+                            <option value="Obra Labor">Obra Labor</option>
+                            <option value="Prestación Servicios">Prestación Servicios</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Email</label>
+                        <input type="email" x-model="newEmployee.email" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">Teléfono</label>
+                        <input type="tel" x-model="newEmployee.telefono" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                <div class="flex justify-end space-x-4 mt-6">
+                    <button type="button" @click="showAddModal = false" class="px-6 py-3 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all duration-200">
+                        Agregar Empleado
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function employeesApp() {
+            return {
+                currentUser: {
+                    name: 'Administrador',
+                    role: 'Super Admin'
+                },
+                stats: {
+                    employees: 0,
+                    active: 0,
+                    vacation: 0,
+                    new: 0
+                },
+                statsChange: {
+                    employees: 0,
+                    new: 0
+                },
+                employees: [],
+                filteredEmployees: [],
+                searchTerm: '',
+                filterDepartment: '',
+                filterStatus: '',
+                currentPage: 1,
+                itemsPerPage: 10,
+                showAddModal: false,
+                newEmployee: {
+                    nombre: '',
+                    identificacion: '',
+                    departamento: '',
+                    cargo: '',
+                    salario: '',
+                    tipoContrato: '',
+                    email: '',
+                    telefono: ''
+                },
+
+                init() {
+                    this.loadStats();
+                    this.loadEmployees();
+                    this.filterEmployees();
+                },
+
+                async loadStats() {
+                    try {
+                        const response = await fetch('/api/employees/stats');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas');
+                        const data = await response.json();
+
+                        this.stats = {
+                            employees: data.totalEmpleados || 0,
+                            active: data.empleadosActivos || 0,
+                            vacation: data.empleadosVacaciones || 0,
+                            new: data.nuevosEsteMes || 0
+                        };
+
+                        this.statsChange = {
+                            employees: data.cambioEmpleados || 0,
+                            new: data.cambioNuevos || 0
+                        };
+                    } catch (error) {
+                        console.error('Error loading stats:', error);
+                        this.showNotification('Error al cargar estadísticas: ' + error.message, 'error');
+                    }
+                },
+
+                async loadEmployees() {
+                    try {
+                        const response = await fetch('/api/employees');
+                        if (!response.ok) throw new Error('Error al cargar empleados');
+                        const employees = await response.json();
+
+                        this.employees = employees.map(emp => ({
+                            ...emp,
+                            iniciales: emp.nombre.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+                        }));
+
+                        this.filteredEmployees = this.employees;
+                    } catch (error) {
+                        console.error('Error loading employees:', error);
+                        this.showNotification('Error al cargar empleados: ' + error.message, 'error');
+                    }
+                },
+
+                filterEmployees() {
+                    let filtered = this.employees;
+
+                    if (this.searchTerm) {
+                        filtered = filtered.filter(emp =>
+                            emp.nombre.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
+                            emp.identificacion.includes(this.searchTerm) ||
+                            emp.departamento.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
+                            emp.cargo.toLowerCase().includes(this.searchTerm.toLowerCase())
+                        );
+                    }
+
+                    if (this.filterDepartment) {
+                        filtered = filtered.filter(emp => emp.departamento === this.filterDepartment);
+                    }
+
+                    if (this.filterStatus) {
+                        filtered = filtered.filter(emp => emp.estado === this.filterStatus);
+                    }
+
+                    this.filteredEmployees = filtered;
+                    this.currentPage = 1;
+                },
+
+                formatCurrency(value) {
+                    return new Intl.NumberFormat('es-CO', {
+                        style: 'currency',
+                        currency: 'COP',
+                        minimumFractionDigits: 0
+                    }).format(value);
+                },
+
+                getEmployeeStatusClass(status) {
+                    switch(status) {
+                        case 'Activo':
+                            return 'bg-green-900/50 text-green-300';
+                        case 'Inactivo':
+                            return 'bg-red-900/50 text-red-300';
+                        case 'Vacaciones':
+                            return 'bg-yellow-900/50 text-yellow-300';
+                        default:
+                            return 'bg-gray-700 text-gray-300';
+                    }
+                },
+
+                async addEmployee() {
+                    try {
+                        const response = await fetch('/api/employees', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify(this.newEmployee)
+                        });
+
+                        if (!response.ok) throw new Error('Error al agregar empleado');
+
+                        this.showAddModal = false;
+                        this.loadEmployees();
+                        this.loadStats();
+                        this.resetNewEmployee();
+                        this.showNotification('Empleado agregado exitosamente', 'success');
+                    } catch (error) {
+                        console.error('Error adding employee:', error);
+                        this.showNotification('Error al agregar empleado: ' + error.message, 'error');
+                    }
+                },
+
+                resetNewEmployee() {
+                    this.newEmployee = {
+                        nombre: '',
+                        identificacion: '',
+                        departamento: '',
+                        cargo: '',
+                        salario: '',
+                        tipoContrato: '',
+                        email: '',
+                        telefono: ''
+                    };
+                },
+
+                editEmployee(employee) {
+                    // TODO: Implement edit functionality
+                    this.showNotification('Función de edición en desarrollo', 'info');
+                },
+
+                viewEmployee(employee) {
+                    // TODO: Implement view functionality
+                    this.showNotification('Función de visualización en desarrollo', 'info');
+                },
+
+                async deleteEmployee(employeeId) {
+                    if (confirm('¿Está seguro de eliminar este empleado?')) {
+                        try {
+                            const response = await fetch(`/api/employees/${employeeId}`, {
+                                method: 'DELETE'
+                            });
+
+                            if (!response.ok) throw new Error('Error al eliminar empleado');
+
+                            this.loadEmployees();
+                            this.loadStats();
+                            this.showNotification('Empleado eliminado exitosamente', 'success');
+                        } catch (error) {
+                            console.error('Error deleting employee:', error);
+                            this.showNotification('Error al eliminar empleado: ' + error.message, 'error');
+                        }
+                    }
+                },
+
+                previousPage() {
+                    if (this.currentPage > 1) {
+                        this.currentPage--;
+                    }
+                },
+
+                nextPage() {
+                    const totalPages = Math.ceil(this.filteredEmployees.length / this.itemsPerPage);
+                    if (this.currentPage < totalPages) {
+                        this.currentPage++;
+                    }
+                },
+
+                logout() {
+                    window.location.href = 'login.html';
+                },
+
+                showNotification(message, type = 'info') {
+                    // TODO: Implement notification system
+                    console.log(`${type}: ${message}`);
+                }
+            }
+        }
+    </script>
+</body>
+</html>

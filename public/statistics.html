@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estadísticas - Sistema de Nómina</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .neon-blue {
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        .hover-scale {
+            transition: transform 0.2s ease;
+        }
+        .hover-scale:hover {
+            transform: scale(1.02);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-white" x-data="statisticsApp()">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 glass-morphism border-r border-gray-700">
+            <div class="p-6">
+                <div class="flex items-center space-x-3 mb-8">
+                    <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-chart-bar text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">NominaTech</h1>
+                        <p class="text-xs text-gray-400">Sistema de Nómina</p>
+                    </div>
+                </div>
+
+                <nav class="space-y-2">
+                    <a href="dashboard.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-home w-5"></i>
+                        <span>Dashboard</span>
+                    </a>
+                    <a href="employees.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-users w-5"></i>
+                        <span>Empleados</span>
+                    </a>
+                    <a href="payroll.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-money-check-alt w-5"></i>
+                        <span>Nómina</span>
+                    </a>
+                    <a href="statistics.html" class="flex items-center space-x-3 px-4 py-3 bg-blue-600 text-white rounded-lg">
+                        <i class="fas fa-chart-bar w-5"></i>
+                        <span>Estadísticas</span>
+                    </a>
+                    <a href="reports.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-file-invoice-dollar w-5"></i>
+                        <span>Informes</span>
+                    </a>
+                    <a href="settings.html" class="flex items-center space-x-3 px-4 py-3 text-gray-300 hover:bg-white/10 rounded-lg transition-all duration-200">
+                        <i class="fas fa-cog w-5"></i>
+                        <span>Configuración</span>
+                    </a>
+                </nav>
+            </div>
+
+            <div class="absolute bottom-0 w-64 p-6 border-t border-gray-700">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center">
+                        <i class="fas fa-user text-white"></i>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-sm font-medium text-white" x-text="currentUser.name"></p>
+                        <p class="text-xs text-gray-400" x-text="currentUser.role"></p>
+                    </div>
+                    <button @click="logout()" class="text-gray-400 hover:text-white transition-colors">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-auto">
+            <!-- Header -->
+            <header class="glass-morphism border-b border-gray-700 px-8 py-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-3xl font-bold text-white mb-2">Estadísticas de Nómina</h2>
+                        <p class="text-gray-400">Análisis detallado de la nómina y métricas de empleados</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-right">
+                            <p class="text-sm text-gray-400">Período Actual</p>
+                            <p class="text-lg font-semibold text-white">Octubre 2025</p>
+                        </div>
+                        <button @click="refreshData()" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 px-6 py-3 rounded-lg font-semibold transition-all duration-200 neon-blue">
+                            <i class="fas fa-sync-alt mr-2"></i>Actualizar
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Stats Cards -->
+            <div class="p-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-users text-blue-400"></i>
+                            </div>
+                            <span class="text-green-400 text-sm font-semibold">
+                                <i class="fas fa-arrow-up mr-1"></i>
+                                <span x-text="statsChange.total > 0 ? `+${statsChange.total}%` : `${statsChange.total}%`"></span>
+                            </span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.total">0</h3>
+                        <p class="text-gray-400 text-sm">Total Empleados</p>
+                    </div>
+
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-green-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-user-check text-green-400"></i>
+                            </div>
+                            <span class="text-blue-400 text-sm font-semibold" x-text="`${Math.round((stats.active / stats.total) * 100) || 0}%`"></span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.active">0</h3>
+                        <p class="text-gray-400 text-sm">Empleados Activos</p>
+                    </div>
+
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-yellow-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-umbrella-beach text-yellow-400"></i>
+                            </div>
+                            <span class="text-yellow-400 text-sm font-semibold" x-text="`${Math.round((stats.vacation / stats.total) * 100) || 0}%`"></span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.vacation">0</h3>
+                        <p class="text-gray-400 text-sm">En Vacaciones</p>
+                    </div>
+
+                    <div class="glass-morphism rounded-xl p-6 hover-scale">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-purple-500/20 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-user-plus text-purple-400"></i>
+                            </div>
+                            <span class="text-purple-400 text-sm font-semibold">
+                                <i class="fas fa-arrow-up mr-1"></i>
+                                <span x-text="statsChange.new > 0 ? `+${statsChange.new}%` : `${statsChange.new}%`"></span>
+                            </span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-1" x-text="stats.new">0</h3>
+                        <p class="text-gray-400 text-sm">Nuevos este Mes</p>
+                    </div>
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                    <!-- Department Distribution -->
+                    <div class="glass-morphism rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Distribución por Departamento</h3>
+                        <div class="h-80">
+                            <canvas id="departmentChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- City Distribution -->
+                    <div class="glass-morphism rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Empleados por Ciudad</h3>
+                        <div class="h-80">
+                            <canvas id="cityChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Contract Types -->
+                    <div class="glass-morphism rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Tipos de Contrato</h3>
+                        <div class="h-80">
+                            <canvas id="contractChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Gender Distribution -->
+                    <div class="glass-morphism rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Distribución por Género</h3>
+                        <div class="h-80">
+                            <canvas id="genderChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Age Distribution -->
+                    <div class="glass-morphism rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Rangos de Edad</h3>
+                        <div class="h-80">
+                            <canvas id="ageChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Salary Distribution -->
+                    <div class="glass-morphism rounded-xl p-6">
+                        <h3 class="text-xl font-semibold text-white mb-4">Promedio Salarial por Departamento</h3>
+                        <div class="h-80">
+                            <canvas id="salaryChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Statistics Table -->
+                <div class="glass-morphism rounded-xl overflow-hidden">
+                    <div class="p-6 border-b border-gray-700">
+                        <h3 class="text-xl font-semibold text-white">Estadísticas Detalladas</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-800/50 border-b border-gray-700">
+                                <tr>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Departamento</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Empleados</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Promedio Salarial</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Total Nómina</th>
+                                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Porcentaje</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-700">
+                                <template x-for="dept in departmentDetails" :key="dept.departamento">
+                                    <tr class="hover:bg-white/5 transition-colors">
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-white" x-text="dept.departamento"></td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-white" x-text="dept.empleados"></td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-white" x-text="formatCurrency(dept.promedioSalarial)"></td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-white" x-text="formatCurrency(dept.totalNomina)"></td>
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-white" x-text="`${dept.porcentaje}%`"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function statisticsApp() {
+            return {
+                currentUser: {
+                    name: 'Administrador',
+                    role: 'Super Admin'
+                },
+                stats: {
+                    total: 0,
+                    active: 0,
+                    vacation: 0,
+                    new: 0
+                },
+                statsChange: {
+                    total: 0,
+                    new: 0
+                },
+                departmentDetails: [],
+                charts: {},
+
+                init() {
+                    this.initializeCharts();
+                    this.loadStatistics();
+                },
+
+                async loadStatistics() {
+                    try {
+                        // Load general statistics
+                        const statsResponse = await fetch('/api/statistics');
+                        if (!statsResponse.ok) throw new Error('Error al cargar estadísticas generales');
+                        const statsData = await statsResponse.json();
+
+                        this.stats = {
+                            total: statsData.totalEmpleados || 0,
+                            active: statsData.empleadosActivos || 0,
+                            vacation: statsData.empleadosVacaciones || 0,
+                            new: statsData.nuevosEsteMes || 0
+                        };
+
+                        this.statsChange = {
+                            total: statsData.cambioTotal || 0,
+                            new: statsData.cambioNuevos || 0
+                        };
+
+                        // Load department statistics
+                        await this.loadDepartmentStats();
+
+                        // Load city statistics
+                        await this.loadCityStats();
+
+                        // Load contract type statistics
+                        await this.loadContractStats();
+
+                        // Load gender statistics
+                        await this.loadGenderStats();
+
+                        // Load age statistics
+                        await this.loadAgeStats();
+
+                        // Load salary statistics
+                        await this.loadSalaryStats();
+
+                        // Load department details
+                        await this.loadDepartmentDetails();
+
+                    } catch (error) {
+                        console.error('Error loading statistics:', error);
+                        this.showNotification('Error al cargar estadísticas: ' + error.message, 'error');
+                    }
+                },
+
+                async loadDepartmentStats() {
+                    try {
+                        const response = await fetch('/api/statistics/departments');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas de departamentos');
+                        const data = await response.json();
+
+                        if (this.charts.department) {
+                            this.charts.department.data.labels = data.map(d => d.departamento);
+                            this.charts.department.data.datasets[0].data = data.map(d => d.empleados);
+                            this.charts.department.update();
+                        }
+                    } catch (error) {
+                        console.error('Error loading department stats:', error);
+                    }
+                },
+
+                async loadCityStats() {
+                    try {
+                        const response = await fetch('/api/statistics/cities');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas de ciudades');
+                        const data = await response.json();
+
+                        if (this.charts.city) {
+                            this.charts.city.data.labels = data.map(c => c.ciudad);
+                            this.charts.city.data.datasets[0].data = data.map(c => c.empleados);
+                            this.charts.city.update();
+                        }
+                    } catch (error) {
+                        console.error('Error loading city stats:', error);
+                    }
+                },
+
+                async loadContractStats() {
+                    try {
+                        const response = await fetch('/api/statistics/contracts');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas de contratos');
+                        const data = await response.json();
+
+                        if (this.charts.contract) {
+                            this.charts.contract.data.labels = data.map(c => c.tipoContrato);
+                            this.charts.contract.data.datasets[0].data = data.map(c => c.empleados);
+                            this.charts.contract.update();
+                        }
+                    } catch (error) {
+                        console.error('Error loading contract stats:', error);
+                    }
+                },
+
+                async loadGenderStats() {
+                    try {
+                        const response = await fetch('/api/statistics/gender');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas de género');
+                        const data = await response.json();
+
+                        if (this.charts.gender) {
+                            this.charts.gender.data.labels = data.map(g => g.genero);
+                            this.charts.gender.data.datasets[0].data = data.map(g => g.empleados);
+                            this.charts.gender.update();
+                        }
+                    } catch (error) {
+                        console.error('Error loading gender stats:', error);
+                    }
+                },
+
+                async loadAgeStats() {
+                    try {
+                        const response = await fetch('/api/statistics/age');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas de edad');
+                        const data = await response.json();
+
+                        if (this.charts.age) {
+                            this.charts.age.data.datasets[0].data = data.map(a => a.empleados);
+                            this.charts.age.update();
+                        }
+                    } catch (error) {
+                        console.error('Error loading age stats:', error);
+                    }
+                },
+
+                async loadSalaryStats() {
+                    try {
+                        const response = await fetch('/api/statistics/salary');
+                        if (!response.ok) throw new Error('Error al cargar estadísticas salariales');
+                        const data = await response.json();
+
+                        if (this.charts.salary) {
+                            this.charts.salary.data.labels = data.map(s => s.departamento);
+                            this.charts.salary.data.datasets[0].data = data.map(s => s.promedioSalarial);
+                            this.charts.salary.update();
+                        }
+                    } catch (error) {
+                        console.error('Error loading salary stats:', error);
+                    }
+                },
+
+                async loadDepartmentDetails() {
+                    try {
+                        const response = await fetch('/api/statistics/departments/details');
+                        if (!response.ok) throw new Error('Error al cargar detalles de departamentos');
+                        const data = await response.json();
+                        this.departmentDetails = data;
+                    } catch (error) {
+                        console.error('Error loading department details:', error);
+                    }
+                },
+
+                initializeCharts() {
+                    // Department Chart
+                    const deptCtx = document.getElementById('departmentChart').getContext('2d');
+                    this.charts.department = new Chart(deptCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: [],
+                            datasets: [{
+                                data: [],
+                                backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        color: '#94A3B8',
+                                        padding: 15
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    // City Chart
+                    const cityCtx = document.getElementById('cityChart').getContext('2d');
+                    this.charts.city = new Chart(cityCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: [],
+                            datasets: [{
+                                label: 'Empleados por Ciudad',
+                                data: [],
+                                backgroundColor: '#3B82F6',
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: 'rgba(255, 255, 255, 0.1)'
+                                    },
+                                    ticks: {
+                                        color: '#94A3B8',
+                                        stepSize: 1
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        display: false
+                                    },
+                                    ticks: {
+                                        color: '#94A3B8'
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    // Contract Chart
+                    const contractCtx = document.getElementById('contractChart').getContext('2d');
+                    this.charts.contract = new Chart(contractCtx, {
+                        type: 'pie',
+                        data: {
+                            labels: [],
+                            datasets: [{
+                                data: [],
+                                backgroundColor: ['#10B981', '#F59E0B', '#EF4444', '#8B5CF6'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        color: '#94A3B8',
+                                        padding: 15
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    // Gender Chart
+                    const genderCtx = document.getElementById('genderChart').getContext('2d');
+                    this.charts.gender = new Chart(genderCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: [],
+                            datasets: [{
+                                data: [],
+                                backgroundColor: ['#3B82F6', '#EC4899'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        color: '#94A3B8',
+                                        padding: 15
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    // Age Chart
+                    const ageCtx = document.getElementById('ageChart').getContext('2d');
+                    this.charts.age = new Chart(ageCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['18-25', '26-35', '36-45', '46-55', '56-65'],
+                            datasets: [{
+                                label: 'Empleados por Rango de Edad',
+                                data: [0, 0, 0, 0, 0],
+                                backgroundColor: '#8B5CF6',
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: 'rgba(255, 255, 255, 0.1)'
+                                    },
+                                    ticks: {
+                                        color: '#94A3B8',
+                                        stepSize: 1
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        display: false
+                                    },
+                                    ticks: {
+                                        color: '#94A3B8'
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    // Salary Chart
+                    const salaryCtx = document.getElementById('salaryChart').getContext('2d');
+                    this.charts.salary = new Chart(salaryCtx, {
+                        type: 'line',
+                        data: {
+                            labels: [],
+                            datasets: [{
+                                label: 'Promedio Salarial por Departamento',
+                                data: [],
+                                borderColor: '#10B981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                borderWidth: 2,
+                                tension: 0.4,
+                                fill: true
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: 'rgba(255, 255, 255, 0.1)'
+                                    },
+                                    ticks: {
+                                        color: '#94A3B8',
+                                        callback: function(value) {
+                                            return '$' + value.toLocaleString('es-CO');
+                                        }
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        display: false
+                                    },
+                                    ticks: {
+                                        color: '#94A3B8'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                },
+
+                formatCurrency(value) {
+                    return new Intl.NumberFormat('es-CO', {
+                        style: 'currency',
+                        currency: 'COP',
+                        minimumFractionDigits: 0
+                    }).format(value);
+                },
+
+                async refreshData() {
+                    await this.loadStatistics();
+                    this.showNotification('Datos actualizados exitosamente', 'success');
+                },
+
+                logout() {
+                    window.location.href = 'login.html';
+                },
+
+                showNotification(message, type = 'info') {
+                    // TODO: Implement notification system
+                    console.log(`${type}: ${message}`);
+                }
+            }
+        }
+    </script>
+</body>
+</html>

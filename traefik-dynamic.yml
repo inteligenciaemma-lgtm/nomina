@@ -1,0 +1,81 @@
+http:
+  routers:
+    dokploy2-router:
+      rule: "Host(`dokploy2.agentesia.cloud`)"
+      service: "dokploy2-service"
+      entrypoints:
+        - "websecure"
+      tls:
+        certResolver: "letsencrypt"
+      priority: 10
+
+    rappi-pos-router:
+      rule: "Host(`rappi.agentesia.cloud`)"
+      service: "rappi-pos-service"
+      entrypoints:
+        - "websecure"
+      tls:
+        certResolver: "letsencrypt"
+      priority: 15
+
+    restaurante-router:
+      rule: "Host(`restaurante.agentesia.cloud`)"
+      service: "restaurante-service"
+      entrypoints:
+        - "websecure"
+      tls:
+        certResolver: "letsencrypt"
+      priority: 18
+
+    nomina-frontend-router:
+      rule: "Host(`nomina.agentesia.cloud`)"
+      service: "nomina-frontend-service"
+      entrypoints:
+        - "websecure"
+      tls:
+        certResolver: "letsencrypt"
+      priority: 20
+
+    nomina-backend-router:
+      rule: "Host(`nomina.agentesia.cloud`) && PathPrefix(`/api`)"
+      service: "nomina-backend-service"
+      entrypoints:
+        - "websecure"
+      tls:
+        certResolver: "letsencrypt"
+      priority: 30
+
+    nomina-health-router:
+      rule: "Host(`nomina.agentesia.cloud`) && Path(`/health`)"
+      service: "nomina-backend-service"
+      entrypoints:
+        - "websecure"
+      tls:
+        certResolver: "letsencrypt"
+      priority: 5
+
+  services:
+    dokploy2-service:
+      loadBalancer:
+        servers:
+          - url: "http://dokploy:3000"
+
+    rappi-pos-service:
+      loadBalancer:
+        servers:
+          - url: "http://rappi-pos:80"
+
+    restaurante-service:
+      loadBalancer:
+        servers:
+          - url: "http://restaurante-frontend:80"
+
+    nomina-frontend-service:
+      loadBalancer:
+        servers:
+          - url: "http://nomina-nginx-prod:80"
+
+    nomina-backend-service:
+      loadBalancer:
+        servers:
+          - url: "http://nomina-backend-prod:8080"

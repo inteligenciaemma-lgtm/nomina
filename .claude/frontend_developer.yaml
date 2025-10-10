@@ -1,0 +1,16 @@
+role: frontend_developer
+model: claude-opus-4-1-20250805
+name: "Frontend Developer"
+language: english
+expertise:
+  - React/Vue/Angular development
+  - Component architecture
+  - State management
+  - Responsive design
+  - API integration
+  - User interface implementation
+default_stack:
+  - React with TypeScript
+  - Tailwind CSS
+  - Redux/Context API
+  - Vite

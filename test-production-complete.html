@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Completo de Login en Producción</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .result { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        iframe { width: 100%; height: 600px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>Prueba Completa de Login - Producción</h1>
+
+    <button onclick="runCompleteTest()">🧪 Ejecutar Prueba Completa</button>
+    <button onclick="testAPIDirectly()">🔧 Probar API Directamente</button>
+    <button onclick="openDashboard()">📊 Abrir Dashboard en Nueva Ventana</button>
+
+    <div id="results"></div>
+
+    <h2>Dashboard Preview:</h2>
+    <iframe id="dashboardFrame" src="/dashboard"></iframe>
+
+    <script>
+        const API_BASE = 'https://nomina.agentesia.cloud';
+        const results = document.getElementById('results');
+
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `result ${type}`;
+            div.innerHTML = message;
+            results.appendChild(div);
+            console.log(message);
+        }
+
+        async function testAPIDirectly() {
+            results.innerHTML = '';
+            log('🔐 Probando API de login...', 'info');
+
+            try {
+                // Paso 1: Login
+                const loginResponse = await fetch(`${API_BASE}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@nomina.com',
+                        password: 'admin123'
+                    }),
+                    credentials: 'include'
+                });
+
+                const loginData = await loginResponse.json();
+                log(`✅ Login exitoso: ${loginData.user?.email}`, 'success');
+                log(`🎫 Token: ${loginData.accessToken?.substring(0, 50)}...`, 'info');
+
+                // Paso 2: Guardar cookies manualmente
+                document.cookie = `auth_token=${loginData.accessToken}; path=/; domain=.agentesia.cloud`;
+                document.cookie = `accessToken=${loginData.accessToken}; path=/; domain=.agentesia.cloud`;
+                document.cookie = `refreshToken=${loginData.refreshToken}; path=/; domain=.agentesia.cloud`;
+                document.cookie = `user_role=${loginData.user?.role}; path=/; domain=.agentesia.cloud`;
+
+                log('🍪 Cookies guardadas manualmente', 'success');
+
+                // Paso 3: Verificar perfil
+                const profileResponse = await fetch(`${API_BASE}/api/auth/profile`, {
+                    credentials: 'include'
+                });
+
+                const profileData = await profileResponse.json();
+                log(`👤 Perfil verificado: ${profileData.email}`, 'success');
+
+                // Paso 4: Verificar dashboard API
+                const dashboardResponse = await fetch(`${API_BASE}/api/dashboard/stats`, {
+                    credentials: 'include'
+                });
+
+                const dashboardData = await dashboardResponse.json();
+                log(`📊 Dashboard API: ${dashboardData.data?.totalEmpleados} empleados`, 'success');
+
+                // Actualizar iframe
+                document.getElementById('dashboardFrame').src = `${API_BASE}/dashboard`;
+
+                log('🎉 Prueba completada exitosamente', 'success');
+
+            } catch (error) {
+                log(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function runCompleteTest() {
+            results.innerHTML = '';
+            log('🚀 Iniciando prueba completa de login...', 'info');
+
+            // Abrir login en nueva ventana
+            const loginWindow = window.open(`${API_BASE}/login`, 'loginWindow', 'width=800,height=600');
+
+            if (!loginWindow) {
+                log('❌ No se pudo abrir ventana emergente. Permite las ventanas emergentes.', 'error');
+                return;
+            }
+
+            log('📂 Ventana de login abierta. Por favor:', 'info');
+            log('1. Inicia sesión con admin@nomina.com / admin123', 'info');
+            log('2. Espera a que redirija al dashboard', 'info');
+            log('3. Vuelve aquí y haz clic en "Verificar Resultados"', 'info');
+
+            // Monitorear si la ventana se cierra
+            const checkInterval = setInterval(() => {
+                if (loginWindow.closed) {
+                    clearInterval(checkInterval);
+                    log('📋 Ventana cerrada. Verificando si se guardaron las cookies...', 'info');
+                    checkCookiesAndDashboard();
+                }
+            }, 1000);
+
+            // Botón para verificar resultados manualmente
+            const verifyBtn = document.createElement('button');
+            verifyBtn.textContent = '✅ Verificar Resultados';
+            verifyBtn.onclick = () => {
+                checkCookiesAndDashboard();
+                loginWindow.close();
+            };
+            results.appendChild(verifyBtn);
+        }
+
+        function checkCookiesAndDashboard() {
+            log('🔍 Verificando cookies guardadas...', 'info');
+
+            const cookies = document.cookie.split(';');
+            let authCookie = null;
+
+            cookies.forEach(cookie => {
+                const [name, value] = cookie.trim().split('=');
+                if (name === 'auth_token' || name === 'accessToken') {
+                    authCookie = value;
+                    log(`🍪 Cookie encontrada: ${name}=${value?.substring(0, 30)}...`, 'success');
+                }
+            });
+
+            if (authCookie) {
+                log('✅ Cookies de autenticación encontradas', 'success');
+                // Actualizar iframe para mostrar dashboard
+                document.getElementById('dashboardFrame').src = `${API_BASE}/dashboard`;
+                log('🔄 Dashboard actualizado en el iframe', 'info');
+            } else {
+                log('❌ No se encontraron cookies de autenticación', 'error');
+            }
+        }
+
+        function openDashboard() {
+            window.open(`${API_BASE}/dashboard`, '_blank');
+        }
+
+        // Auto-ejecutar prueba de API al cargar
+        window.onload = () => {
+            setTimeout(testAPIDirectly, 1000);
+        };
+    </script>
+</body>
+</html>

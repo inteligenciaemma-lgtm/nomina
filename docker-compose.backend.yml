@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  backend:
+    image: nominaagentesiacloud-backend-prod-fixed
+    container_name: nomina-backend
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=8080
+      - DATABASE_URL=postgresql://nomina_user:nomina_secure_2024@nomina-postgres:5432/nomina_colombia
+      - REDIS_URL=redis://:redis_secure_2024@nomina-redis:6379
+      - JWT_SECRET=nomina-agentesia-cloud-production-jwt-secret-key-2025
+      - DOMAIN=nomina.agentesia.cloud
+      - PROTOCOL=https
+    networks:
+      - dokploy-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      - "traefik.http.routers.nomina-backend.rule=Host(`nomina.agentesia.cloud`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.nomina-backend.entrypoints=websecure"
+      - "traefik.http.routers.nomina-backend.tls=true"
+      - "traefik.http.routers.nomina-backend.tls.certresolver=letsencrypt"
+      - "traefik.http.middlewares.nomina-backend-stripprefix.stripprefix.prefixes=/api"
+      - "traefik.http.routers.nomina-backend.middlewares=nomina-backend-stripprefix"
+      - "traefik.http.services.nomina-backend.loadbalancer.server.port=8080"
+
+networks:
+  dokploy-network:
+    external: true
+    name: dokploy-network

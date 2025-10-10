@@ -1,0 +1,30 @@
+http:
+  routers:
+    # Backend
+    nomina-backend:
+      rule: "Host(`nomina.agentesia.cloud`) && PathPrefix(`/api`)"
+      service: "nomina-backend"
+      entryPoints: "websecure"
+      tls:
+        certResolver: "letsencrypt"
+
+    # Frontend
+    nomina-frontend:
+      rule: "Host(`nomina.agentesia.cloud`) && !PathPrefix(`/api`)"
+      service: "nomina-frontend"
+      entryPoints: "websecure"
+      tls:
+        certResolver: "letsencrypt"
+
+  services:
+    # Backend Service
+    nomina-backend:
+      loadBalancer:
+        servers:
+          - url: "http://172.18.0.5:8080"
+
+    # Frontend Service
+    nomina-frontend:
+      loadBalancer:
+        servers:
+          - url: "http://10.0.2.124:3000"

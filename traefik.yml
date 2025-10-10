@@ -1,0 +1,38 @@
+# Traefik Configuration for Nomina Colombia AI
+global:
+  sendAnonymousUsage: false
+
+api:
+  dashboard: true
+  insecure: false
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+    http:
+      tls:
+        certResolver: myresolver
+
+providers:
+  docker:
+    exposedByDefault: false
+    network: nomina-network
+    endpoint: "unix:///var/run/docker.sock"
+  file:
+    filename: "/etc/traefik/traefik-users.toml"
+    watch: true
+
+certificatesResolvers:
+  myresolver:
+    acme:
+      email: admin@nomina.agentesia.cloud
+      storage: /acme.json
+      httpChallenge:
+        entryPoint: web

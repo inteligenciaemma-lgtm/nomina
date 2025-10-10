@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Login</title>
+</head>
+<body>
+    <h1>Test de Login</h1>
+    <button onclick="testLogin()">Probar Login</button>
+    <div id="result"></div>
+
+    <script>
+        async function testLogin() {
+            try {
+                const response = await fetch('https://nomina.agentesia.cloud/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        email: 'admin@nomina.com',
+                        password: 'admin123'
+                    })
+                });
+
+                const data = await response.json();
+                console.log('Respuesta:', data);
+
+                if (data.accessToken) {
+                    localStorage.setItem('access_token', data.accessToken);
+                    localStorage.setItem('refresh_token', data.refreshToken);
+                    document.getElementById('result').innerHTML =
+                        '<p style="color: green;">Login exitoso! Token guardado.</p>' +
+                        '<p>Token: ' + data.accessToken.substring(0, 50) + '...</p>' +
+                        '<button onclick="window.location.href=\'/dashboard\'">Ir al Dashboard</button>';
+                } else {
+                    document.getElementById('result').innerHTML =
+                        '<p style="color: red;">Error: ' + JSON.stringify(data) + '</p>';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('result').innerHTML =
+                    '<p style="color: red;">Error de conexión: ' + error.message + '</p>';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL - Producción
+  database:
+    image: postgres:15-alpine
+    container_name: nomina-postgres-prod
+    restart: always
+    environment:
+      POSTGRES_DB: nomina_colombia
+      POSTGRES_USER: nomina_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-nomina_secure_2024}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data/pgdata
+      - ./backups:/backups
+    networks:
+      - nomina-prod-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nomina_user -d nomina_colombia"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Cache Redis - Producción
+  cache:
+    image: redis:7-alpine
+    container_name: nomina-redis-prod
+    restart: always
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis_secure_2024}
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - nomina-prod-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Backend API - Producción (expuesto para Dokploy)
+  backend:
+    build:
+      context: ./backend
+      target: production
+    container_name: nomina-backend-prod
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DATABASE_URL: postgresql://nomina_user:${DB_PASSWORD:-nomina_secure_2024}@database:5432/nomina_colombia
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secure_2024}@cache:6379
+      JWT_SECRET: ${JWT_SECRET:-nomina-agentesia-cloud-production-jwt-secret-key-2025}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      LOG_LEVEL: info
+    volumes:
+      - uploads_prod_data:/app/uploads
+    networks:
+      - nomina-prod-network
+      - dokploy-network
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    ports:
+      - "3001:8080"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      - "traefik.http.routers.nomina-api.rule=Host(`nomina.agentesia.cloud`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.nomina-api.entrypoints=websecure"
+      - "traefik.http.routers.nomina-api.tls.certresolver=myresolver"
+      - "traefik.http.services.nomina-api.loadbalancer.server.port=8080"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8080/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend Next.js - Producción (expuesto para Dokploy)
+  frontend:
+    build:
+      context: ./frontend
+      target: runner
+    container_name: nomina-frontend-prod
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXTAUTH_URL: https://nomina.agentesia.cloud
+      NEXTAUTH_SECRET: ${JWT_SECRET:-nomina-agentesia-cloud-production-jwt-secret-key-2025}
+    volumes:
+      - uploads_prod_data:/app/uploads
+    networks:
+      - nomina-prod-network
+      - dokploy-network
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3003:3000"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      - "traefik.http.routers.nomina-frontend.rule=Host(`nomina.agentesia.cloud`)"
+      - "traefik.http.routers.nomina-frontend.entrypoints=websecure"
+      - "traefik.http.routers.nomina-frontend.tls.certresolver=myresolver"
+      - "traefik.http.services.nomina-frontend.loadbalancer.server.port=3000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Proxy reverso Nginx para manejo de dominio
+  reverse-proxy:
+    image: nginx:alpine
+    container_name: nomina-reverse-proxy
+    restart: always
+    volumes:
+      - ./nginx-reverse-proxy.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - nomina-prod-network
+      - dokploy-network
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+      - frontend
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 64M
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Worker para trabajos en background - Producción
+  worker:
+    build:
+      context: ./backend
+      target: production
+    container_name: nomina-worker-prod
+    restart: always
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://nomina_user:${DB_PASSWORD:-nomina_secure_2024}@database:5432/nomina_colombia
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_secure_2024}@cache:6379
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    volumes:
+      - uploads_prod_data:/app/uploads
+    networks:
+      - nomina-prod-network
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    command: ["node", "dist/worker.js"]
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+
+volumes:
+  postgres_prod_data:
+    driver: local
+  redis_prod_data:
+    driver: local
+  uploads_prod_data:
+    driver: local
+
+networks:
+  nomina-prod-network:
+    driver: bridge
+  dokploy-network:
+    external: true

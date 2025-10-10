@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication Test</title>
+</head>
+<body>
+    <h1>Complete Authentication Test</h1>
+    <div id="status">Starting test...</div>
+    <div id="result"></div>
+
+    <script>
+        async function testCompleteAuth() {
+            const status = document.getElementById('status');
+            const result = document.getElementById('result');
+
+            try {
+                // Step 1: Test login
+                status.innerHTML = '1. Testing login...';
+                result.innerHTML += '<p>Step 1: Testing login...</p>';
+
+                const loginResponse = await fetch('https://nomina.agentesia.cloud/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'admin@nomina.com',
+                        password: 'admin123'
+                    }),
+                });
+
+                const loginData = await loginResponse.json();
+                console.log('Login response:', loginData);
+                result.innerHTML += `<p>Login successful: ${JSON.stringify(loginData)}</p>`;
+
+                if (loginData.accessToken) {
+                    // Step 2: Save tokens to localStorage (simulate browser behavior)
+                    localStorage.setItem('accessToken', loginData.accessToken);
+                    localStorage.setItem('refreshToken', loginData.refreshToken);
+
+                    status.innerHTML = '2. Tokens saved, testing profile...';
+                    result.innerHTML += '<p>Step 2: Tokens saved to localStorage</p>';
+
+                    // Step 3: Test profile
+                    setTimeout(async () => {
+                        try {
+                            status.innerHTML = '3. Testing profile endpoint...';
+                            result.innerHTML += '<p>Step 3: Testing profile endpoint...</p>';
+
+                            const profileResponse = await fetch('https://nomina.agentesia.cloud/api/auth/profile', {
+                                headers: {
+                                    'Authorization': `Bearer ${loginData.accessToken}`
+                                }
+                            });
+
+                            const profileData = await profileResponse.json();
+                            console.log('Profile response:', profileData);
+                            result.innerHTML += `<p>Profile data: ${JSON.stringify(profileData)}</p>`;
+
+                            if (profileData.role) {
+                                status.innerHTML = `✅ SUCCESS! User: ${profileData.nombre}, Role: ${profileData.role}`;
+                                result.innerHTML += `<p style="color: green;">✅ Authentication working correctly!</p>`;
+                                result.innerHTML += `<p>User: ${profileData.nombre}</p>`;
+                                result.innerHTML += `<p>Role: ${profileData.role}</p>`;
+                                result.innerHTML += `<p>Email: ${profileData.email}</p>`;
+                            } else {
+                                status.innerHTML = '❌ Profile test failed: No role in response';
+                                result.innerHTML += `<p style="color: red;">❌ Profile test failed: No role in response</p>`;
+                            }
+                        } catch (error) {
+                            status.innerHTML = `❌ Profile test failed: ${error.message}`;
+                            result.innerHTML += `<p style="color: red;">❌ Profile test failed: ${error.message}</p>`;
+                        }
+                    }, 1000);
+                } else {
+                    status.innerHTML = '❌ Login failed: No access token in response';
+                    result.innerHTML += `<p style="color: red;">❌ Login failed: No access token in response</p>`;
+                }
+            } catch (error) {
+                status.innerHTML = `❌ Test failed: ${error.message}`;
+                result.innerHTML += `<p style="color: red;">❌ Test failed: ${error.message}</p>`;
+            }
+        }
+
+        // Start the test
+        testCompleteAuth();
+    </script>
+</body>
+</html>

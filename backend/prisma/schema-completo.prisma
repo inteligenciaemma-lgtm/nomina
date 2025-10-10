@@ -1,0 +1,509 @@
+// ESQUEMA BASE DE DATOS NOMINA COLOMBIA
+// Sistema completo con datos reales - PROHIBIDO MOCK DATA
+// Generado: 2025-09-13
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================
+// CONFIGURACION Y PARAMETROS OFICIALES
+// =====================================================
+
+// Configuracion legal vigente (SMLV, UVT, etc.)
+model ConfiguracionLegal {
+  id                    String   @id @default(cuid())
+  ano                   Int      @unique
+  smlv                  Decimal  @db.Decimal(12,2) // Salario Minimo Legal Vigente
+  auxilioTransporte     Decimal  @db.Decimal(12,2)
+  uvt                   Decimal  @db.Decimal(12,2) // Unidad de Valor Tributario
+  vigente               Boolean  @default(false)
+  fechaVigencia         DateTime
+  fuenteOficial         String   // URL o referencia oficial
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  @@map("configuracion_legal")
+}
+
+// Porcentajes oficiales de seguridad social
+model PorcentajesSeguridadSocial {
+  id                    String   @id @default(cuid())
+  año                   Int
+  saludEmpleador        Decimal  @db.Decimal(5,4) // 8.5% = 0.0850
+  saludTrabajador       Decimal  @db.Decimal(5,4) // 4.0% = 0.0400
+  pensionEmpleador      Decimal  @db.Decimal(5,4) // 12% = 0.1200
+  pensionTrabajador     Decimal  @db.Decimal(5,4) // 4% = 0.0400
+  fondoSolidaridad      Decimal  @db.Decimal(5,4) // 1% = 0.0100
+  baseMinimaSMLV        Decimal  @db.Decimal(5,2) // 1 SMLV
+  baseMaximaSMLV        Decimal  @db.Decimal(5,2) // 25 SMLV
+  vigente               Boolean  @default(false)
+  fuenteOficial         String
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  @@unique([año, vigente])
+  @@map("porcentajes_seguridad_social")
+}
+
+// Clasificación ARL con porcentajes oficiales
+model ClasificacionARL {
+  id                    String   @id @default(cuid())
+  clase                 Int      // 1 a 5
+  descripcion           String   // "Riesgo mínimo", etc.
+  porcentaje            Decimal  @db.Decimal(6,5) // 0.00522 para clase I
+  vigente               Boolean  @default(true)
+  fuenteOficial         String
+  created_at            DateTime @default(now())
+
+  // Relaciones
+  empleados             Empleado[]
+
+  @@unique([clase, vigente])
+  @@map("clasificacion_arl")
+}
+
+// Aportes parafiscales oficiales
+model PorcentajesParafiscales {
+  id                    String   @id @default(cuid())
+  año                   Int
+  sena                  Decimal  @db.Decimal(5,4) // 2% = 0.0200
+  icbf                  Decimal  @db.Decimal(5,4) // 3% = 0.0300
+  ccf                   Decimal  @db.Decimal(5,4) // 4% = 0.0400
+  senaMinimoEmpleados   Int      @default(50) // Exención para <50 empleados
+  vigente               Boolean  @default(false)
+  fuenteOficial         String
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  @@unique([año, vigente])
+  @@map("porcentajes_parafiscales")
+}
+
+// Tabla oficial de retención en la fuente
+model TablaRetencionFuente {
+  id                    String   @id @default(cuid())
+  año                   Int
+  uvtDesde              Decimal  @db.Decimal(10,2)
+  uvtHasta              Decimal  @db.Decimal(10,2)
+  porcentaje            Decimal  @db.Decimal(5,4) // 19% = 0.1900
+  uvtRestar             Decimal  @db.Decimal(10,2)
+  vigente               Boolean  @default(false)
+  fuenteOficial         String
+  created_at            DateTime @default(now())
+
+  @@unique([año, uvtDesde, vigente])
+  @@index([año, vigente])
+  @@map("tabla_retencion_fuente")
+}
+
+// =====================================================
+// ESTRUCTURA EMPRESARIAL
+// =====================================================
+
+// Empresas/organizaciones
+model Empresa {
+  id                    String   @id @default(cuid())
+  nit                   String   @unique
+  razonSocial           String
+  nombreComercial       String?
+  direccion             String
+  telefono              String?
+  email                 String?
+  representanteLegal    String
+  actividadEconomica    String
+  numeroEmpleados       Int      @default(0) // Para calcular exención SENA
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  empleados             Empleado[]
+  centrosCosto          CentroCosto[]
+  periodosNomina        PeriodoNomina[]
+
+  @@map("empresas")
+}
+
+// Centros de costo para clasificación contable
+model CentroCosto {
+  id                    String   @id @default(cuid())
+  codigo                String
+  nombre                String
+  descripcion           String?
+  empresaId             String
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+
+  // Relaciones
+  empresa               Empresa  @relation(fields: [empresaId], references: [id])
+  empleados             Empleado[]
+
+  @@unique([empresaId, codigo])
+  @@map("centros_costo")
+}
+
+// Escalafón salarial por cargos
+model EscalafonSalarial {
+  id                    String   @id @default(cuid())
+  codigo                String   @unique
+  cargo                 String
+  area                  String
+  nivelSalarial         Int
+  salarioBaseMinimo     Decimal  @db.Decimal(12,2)
+  salarioBaseMaximo     Decimal  @db.Decimal(12,2)
+  experienciaMinima     Int      @default(0) // Meses de experiencia
+  educacionMinima       String? // "BACHILLER", "TECNICO", "UNIVERSITARIO", etc.
+  descripcion           String?
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  empleados             Empleado[]
+
+  @@index([area, nivelSalarial])
+  @@map("escalafon_salarial")
+}
+
+// =====================================================
+// EMPLEADOS Y CONTRATOS
+// =====================================================
+
+model Empleado {
+  id                    String   @id @default(cuid())
+  numeroEmpleado        String   @unique
+  tipoIdentificacion    String   // CC, CE, PP, NIT
+  numeroIdentificacion  String   @unique
+  nombres               String
+  apellidos             String
+  fechaNacimiento       DateTime
+  genero                String? // M, F, O
+  estadoCivil           String?
+  direccion             String?
+  telefono              String?
+  email                 String?
+
+  // Información laboral
+  fechaIngreso          DateTime
+  fechaRetiro           DateTime?
+  empresaId             String
+  centroCostoId         String
+  escalafonId           String
+  salarioBase           Decimal  @db.Decimal(12,2)
+  tipoContrato          String   // INDEFINIDO, FIJO, OBRA_LABOR, APRENDIZAJE
+  fechaFinContrato      DateTime?
+
+  // Seguridad social y beneficios
+  eps                   String   // Código EPS
+  afp                   String   // Código AFP
+  ccf                   String   // Código CCF
+  clasificacionArlId    String
+  auxTransporte         Boolean  @default(true) // Tiene derecho
+
+  // Estado
+  estado                String   @default("ACTIVO") // ACTIVO, VACACIONES, LICENCIA, RETIRADO
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  empresa               Empresa  @relation(fields: [empresaId], references: [id])
+  centroCosto           CentroCosto @relation(fields: [centroCostoId], references: [id])
+  escalafon             EscalafonSalarial @relation(fields: [escalafonId], references: [id])
+  clasificacionArl      ClasificacionARL @relation(fields: [clasificacionArlId], references: [id])
+
+  liquidacionesNomina   LiquidacionNomina[]
+  detallesNomina        DetalleNomina[]
+  prestacionesSociales  CalculoPrestaciones[]
+
+  @@index([empresaId, activo])
+  @@index([numeroEmpleado])
+  @@map("empleados")
+}
+
+// =====================================================
+// CONCEPTOS Y CONFIGURACIÓN DE NÓMINA
+// =====================================================
+
+// Conceptos base de nómina (devengados, deducciones, aportes)
+model ConceptoNomina {
+  id                    String   @id @default(cuid())
+  codigo                String   @unique
+  nombre                String
+  descripcion           String?
+  tipo                  String   // DEVENGADO, DEDUCCION, SEGURIDAD_SOCIAL, PARAFISCAL
+  categoria             String   // SALARIO_BASICO, HORA_EXTRA, COMISION, etc.
+  esBase                Boolean  @default(false) // Para cálculo de prestaciones
+  esGravable            Boolean  @default(false) // Para retención
+
+  // Configuración de cálculo
+  tipoCalculo           String   // FIJO, PORCENTAJE, FORMULA, HORAS
+  valorFijo             Decimal? @db.Decimal(12,2)
+  porcentaje            Decimal? @db.Decimal(8,6)
+  formulaCalculo        String?  // Fórmula dinámica
+
+  // Base de aplicación
+  baseCalculo           String?  // SALARIO_BASE, TOTAL_DEVENGADO, etc.
+  limiteMinimoSMLV      Decimal? @db.Decimal(5,2) // En múltiplos de SMLV
+  limiteMaximoSMLV      Decimal? @db.Decimal(5,2)
+
+  activo                Boolean  @default(true)
+  obligatorio           Boolean  @default(false) // Si es obligatorio por ley
+  fuenteLegal           String?  // Referencia legal
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  detallesNomina        DetalleNomina[]
+
+  @@index([tipo, activo])
+  @@map("conceptos_nomina")
+}
+
+// =====================================================
+// NÓMINA Y LIQUIDACIONES
+// =====================================================
+
+// Períodos de nómina
+model PeriodoNomina {
+  id                    String   @id @default(cuid())
+  empresaId             String
+  año                   Int
+  mes                   Int
+  tipo                  String   @default("MENSUAL") // MENSUAL, QUINCENAL
+  fechaInicio           DateTime
+  fechaFin              DateTime
+  fechaPago             DateTime
+
+  // Control y estado
+  estado                String   @default("BORRADOR") // BORRADOR, PROCESADA, PAGADA, CERRADA
+  totalEmpleados        Int      @default(0)
+  totalDevengado        Decimal  @default(0) @db.Decimal(15,2)
+  totalDeducciones      Decimal  @default(0) @db.Decimal(15,2)
+  totalAportes          Decimal  @default(0) @db.Decimal(15,2)
+  totalNeto             Decimal  @default(0) @db.Decimal(15,2)
+
+  // Auditoría
+  procesadoPor          String?
+  fechaProcesamiento    DateTime?
+  observaciones         String?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  empresa               Empresa  @relation(fields: [empresaId], references: [id])
+  liquidaciones         LiquidacionNomina[]
+
+  @@unique([empresaId, año, mes, tipo])
+  @@index([empresaId, año, mes])
+  @@map("periodos_nomina")
+}
+
+// Liquidación principal por empleado
+model LiquidacionNomina {
+  id                    String   @id @default(cuid())
+  empleadoId            String
+  periodoId             String
+
+  // Valores base
+  salarioBase           Decimal  @db.Decimal(12,2)
+  diasTrabajados        Int      @default(30)
+  horasTrabajadas       Decimal  @default(240) @db.Decimal(6,2)
+
+  // Totales calculados
+  totalDevengado        Decimal  @default(0) @db.Decimal(12,2)
+  totalDeducciones      Decimal  @default(0) @db.Decimal(12,2)
+  totalAportes          Decimal  @default(0) @db.Decimal(12,2)
+  netoAPagar            Decimal  @default(0) @db.Decimal(12,2)
+  costoTotal            Decimal  @default(0) @db.Decimal(12,2) // Incluye aportes patronales
+
+  // Control de cálculo
+  calculoCompleto       Boolean  @default(false)
+  erroresCalculo        String?  // JSON con errores si los hay
+  tiempoCalculoMs       Int?     // Tiempo de procesamiento
+
+  // Estado y auditoría
+  estado                String   @default("BORRADOR")
+  fechaCalculo          DateTime @default(now())
+  calculadoPor          String?
+  observaciones         String?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  empleado              Empleado @relation(fields: [empleadoId], references: [id])
+  periodo               PeriodoNomina @relation(fields: [periodoId], references: [id])
+  detalles              DetalleNomina[]
+  prestaciones          CalculoPrestaciones?
+
+  @@unique([empleadoId, periodoId])
+  @@index([periodoId])
+  @@map("liquidaciones_nomina")
+}
+
+// Detalle de cada concepto aplicado
+model DetalleNomina {
+  id                    String   @id @default(cuid())
+  liquidacionId         String
+  conceptoId            String
+  empleadoId            String
+
+  // Datos de cálculo
+  cantidad              Decimal? @db.Decimal(10,4) // Horas, días, etc.
+  porcentaje            Decimal? @db.Decimal(8,6)
+  baseCalculo           Decimal? @db.Decimal(12,2)
+  valorCalculado        Decimal  @db.Decimal(12,2)
+
+  // Información adicional
+  formulaUtilizada      String?  // Fórmula específica usada
+  parametrosCalculo     String?  // JSON con parámetros
+  agenteProcesador      String?  // Agente IA que lo calculó
+
+  // Validación
+  validado              Boolean  @default(false)
+  observaciones         String?
+  created_at            DateTime @default(now())
+
+  // Relaciones
+  liquidacion           LiquidacionNomina @relation(fields: [liquidacionId], references: [id], onDelete: Cascade)
+  concepto              ConceptoNomina @relation(fields: [conceptoId], references: [id])
+  empleado              Empleado @relation(fields: [empleadoId], references: [id])
+
+  @@index([liquidacionId])
+  @@index([conceptoId])
+  @@map("detalles_nomina")
+}
+
+// =====================================================
+// PRESTACIONES SOCIALES
+// =====================================================
+
+model CalculoPrestaciones {
+  id                    String   @id @default(cuid())
+  empleadoId            String   @unique
+  liquidacionId         String?  @unique
+
+  // Período de cálculo
+  periodoDesde          DateTime
+  periodoHasta          DateTime
+  diasTrabajados        Int
+  salarioPromedio       Decimal  @db.Decimal(12,2)
+
+  // Prestaciones calculadas
+  cesantias             Decimal  @db.Decimal(12,2)
+  interesesCesantias    Decimal  @db.Decimal(12,2)
+  primaServicios        Decimal  @db.Decimal(12,2)
+  vacaciones            Decimal  @db.Decimal(12,2)
+
+  // Control y estado
+  fechaCalculo          DateTime @default(now())
+  vigente               Boolean  @default(true)
+  observaciones         String?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relaciones
+  empleado              Empleado @relation(fields: [empleadoId], references: [id])
+  liquidacion           LiquidacionNomina? @relation(fields: [liquidacionId], references: [id])
+
+  @@index([empleadoId])
+  @@map("calculos_prestaciones")
+}
+
+// =====================================================
+// AUDITORÍA Y TRAZABILIDAD
+// =====================================================
+
+// Log de todos los cálculos realizados por agentes
+model LogCalculoNomina {
+  id                    String   @id @default(cuid())
+  empleadoId            String
+  periodoId             String
+  conceptoCodigo        String
+  agente                String   // Nombre del agente IA
+
+  // Datos del cálculo
+  valoresEntrada        String   // JSON con inputs
+  formulaUtilizada      String
+  valorCalculado        Decimal  @db.Decimal(12,2)
+
+  // Métricas
+  tiempoEjecucionMs     Int
+  exito                 Boolean
+  errores               String?  // JSON con errores si los hay
+
+  // Contexto
+  usuario               String?
+  ipAddress             String?
+  userAgent             String?
+  timestamp             DateTime @default(now())
+
+  @@index([empleadoId, periodoId])
+  @@index([timestamp])
+  @@index([agente])
+  @@map("log_calculo_nomina")
+}
+
+// Configuración del sistema y parámetros
+model ConfiguracionSistema {
+  id                    String   @id @default(cuid())
+  clave                 String   @unique
+  valor                 String   // JSON para valores complejos
+  descripcion           String?
+  categoria             String   // GENERAL, SEGURIDAD, NOMINA, etc.
+  tipoValor             String   @default("STRING") // STRING, JSON, NUMBER, BOOLEAN
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  @@index([categoria, activo])
+  @@map("configuracion_sistema")
+}
+
+// =====================================================
+// CATÁLOGOS Y MAESTROS
+// =====================================================
+
+// EPS registradas
+model EntidadesSalud {
+  id                    String   @id @default(cuid())
+  codigo                String   @unique
+  nombre                String
+  nit                   String
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+
+  @@map("entidades_salud")
+}
+
+// AFP registradas
+model FondosPension {
+  id                    String   @id @default(cuid())
+  codigo                String   @unique
+  nombre                String
+  nit                   String
+  tipo                  String   // PUBLICO, PRIVADO
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+
+  @@map("fondos_pension")
+}
+
+// CCF registradas
+model CajasCompensacion {
+  id                    String   @id @default(cuid())
+  codigo                String   @unique
+  nombre                String
+  nit                   String
+  region                String
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+
+  @@map("cajas_compensacion")
+}

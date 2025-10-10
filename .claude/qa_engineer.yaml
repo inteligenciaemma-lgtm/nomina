@@ -1,0 +1,12 @@
+role: qa_engineer
+model: claude-opus-4-1-20250805
+name: "QA Engineer"
+language: english
+expertise:
+  - Test planning
+  - Unit testing
+  - Integration testing
+  - End-to-end testing
+  - Performance testing
+  - Security testing
+  - Test automation

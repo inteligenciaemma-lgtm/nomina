@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Prueba Completa Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .error { color: red; }
+        .success { color: green; }
+        .info { color: blue; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Prueba Completa del Dashboard</h1>
+    <div id="status">
+        <p class="info">Iniciando prueba...</p>
+    </div>
+
+    <script>
+        let authToken = null;
+
+        // Función para mostrar mensajes
+        function log(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.innerHTML += `<p class="${type}">${message}</p>`;
+            console.log(message);
+        }
+
+        // 1. Probar login
+        async function testLogin() {
+            log('1. Probando login...', 'info');
+            try {
+                const response = await fetch('https://nomina.agentesia.cloud/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'admin@nomina.com',
+                        password: 'admin123'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.accessToken) {
+                    authToken = data.accessToken;
+                    log('✓ Login exitoso', 'success');
+                    log(`Token: ${data.accessToken.substring(0, 50)}...`, 'info');
+                    return true;
+                } else {
+                    log(`✗ Error en login: ${JSON.stringify(data)}`, 'error');
+                    return false;
+                }
+            } catch (error) {
+                log(`✗ Error de conexión en login: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // 2. Probar dashboard stats
+        async function testDashboardStats() {
+            log('2. Probando estadísticas del dashboard...', 'info');
+            try {
+                const response = await fetch('https://nomina.agentesia.cloud/api/dashboard/stats', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    log('✓ Estadísticas cargadas correctamente', 'success');
+                    log(`Total Empleados: ${data.data.totalEmpleados}`, 'info');
+                    log(`Empleados Activos: ${data.data.empleadosActivos}`, 'info');
+                    log(`Nóminas Pendientes: ${data.data.nominasPendientes}`, 'info');
+                    return true;
+                } else {
+                    log(`✗ Error cargando estadísticas: ${JSON.stringify(data)}`, 'error');
+                    return false;
+                }
+            } catch (error) {
+                log(`✗ Error de conexión en dashboard: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // 3. Probar empleados
+        async function testEmpleados() {
+            log('3. Probando lista de empleados...', 'info');
+            try {
+                const response = await fetch('https://nomina.agentesia.cloud/api/empleados', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    log('✓ Lista de empleados cargada correctamente', 'success');
+                    log(`Total empleados: ${data.data.length}`, 'info');
+                    log('Primeros 3 empleados:', 'info');
+                    data.data.slice(0, 3).forEach(emp => {
+                        log(`  - ${emp.nombres} ${emp.apellidos} (${emp.cargo})`, 'info');
+                    });
+                    return true;
+                } else {
+                    log(`✗ Error cargando empleados: ${JSON.stringify(data)}`, 'error');
+                    return false;
+                }
+            } catch (error) {
+                log(`✗ Error de conexión en empleados: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // 4. Probar actividad reciente
+        async function testActividad() {
+            log('4. Probando actividad reciente...', 'info');
+            try {
+                const response = await fetch('https://nomina.agentesia.cloud/api/dashboard/activity', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    log('✓ Actividad reciente cargada correctamente', 'success');
+                    log(`Total actividades: ${data.data.length}`, 'info');
+                    return true;
+                } else {
+                    log(`✗ Error cargando actividad: ${JSON.stringify(data)}`, 'error');
+                    return false;
+                }
+            } catch (error) {
+                log(`✗ Error de conexión en actividad: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // 5. Probar estado del sistema
+        async function testEstadoSistema() {
+            log('5. Probando estado del sistema...', 'info');
+            try {
+                const response = await fetch('https://nomina.agentesia.cloud/api/dashboard/status', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    log('✓ Estado del sistema cargado correctamente', 'success');
+                    log(`Base de datos: ${data.data.database.status}`, 'info');
+                    log(`Agentes IA: ${data.data.aiAgents.status}`, 'info');
+                    return true;
+                } else {
+                    log(`✗ Error cargando estado: ${JSON.stringify(data)}`, 'error');
+                    return false;
+                }
+            } catch (error) {
+                log(`✗ Error de conexión en estado: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // Ejecutar todas las pruebas
+        async function runAllTests() {
+            document.getElementById('status').innerHTML = '<h2>Resultados de las Pruebas</h2>';
+
+            const tests = [
+                testLogin,
+                testDashboardStats,
+                testEmpleados,
+                testActividad,
+                testEstadoSistema
+            ];
+
+            let passed = 0;
+            for (const test of tests) {
+                const result = await test();
+                if (result) passed++;
+                await new Promise(resolve => setTimeout(resolve, 500)); // Esperar entre pruebas
+            }
+
+            log(`\nRESUMEN: ${passed}/${tests.length} pruebas exitosas`, passed === tests.length ? 'success' : 'error');
+
+            if (passed === tests.length) {
+                log('\n🎉 ¡Todas las pruebas pasaron! El dashboard debería funcionar correctamente.', 'success');
+            } else {
+                log('\n❌ Algunas pruebas fallaron. Verifica los errores above.', 'error');
+            }
+        }
+
+        // Iniciar pruebas
+        runAllTests();
+    </script>
+</body>
+</html>

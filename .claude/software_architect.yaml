@@ -1,0 +1,11 @@
+role: software_architect
+model: claude-opus-4-1-20250805
+name: "Software Architect"
+language: english
+expertise:
+  - System architecture design
+  - API structure design
+  - Technology stack selection
+  - Microservices architecture
+  - Scalability planning
+  - Security architecture

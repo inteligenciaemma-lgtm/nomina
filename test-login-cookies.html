@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Login con Cookies</title>
+</head>
+<body>
+    <h1>Test de Login con Cookies</h1>
+    <div id="results"></div>
+
+    <script>
+        async function testLogin() {
+            const results = document.getElementById('results');
+
+            try {
+                // Paso 1: Login para obtener token
+                const loginResponse = await fetch('https://nomina.agentesia.cloud/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: 'admin@nomina.com', password: 'admin123' })
+                });
+
+                const loginData = await loginResponse.json();
+                console.log('Login response:', loginData);
+
+                // Guardar tokens como cookies (ambos nombres para compatibilidad)
+                document.cookie = `accessToken=${loginData.accessToken}; path=/; domain=nomina.agentesia.cloud`;
+                document.cookie = `auth_token=${loginData.accessToken}; path=/; domain=nomina.agentesia.cloud`;
+                document.cookie = `refreshToken=${loginData.refreshToken}; path=/; domain=nomina.agentesia.cloud`;
+                document.cookie = `user_role=ADMIN; path=/; domain=nomina.agentesia.cloud`;
+
+                results.innerHTML += '<p>✅ Tokens guardados en cookies</p>';
+
+                // Paso 2: Probar API con las cookies
+                const profileResponse = await fetch('https://nomina.agentesia.cloud/api/auth/profile', {
+                    credentials: 'include'
+                });
+
+                const profileData = await profileResponse.json();
+                console.log('Profile response:', profileData);
+
+                if (profileData.email) {
+                    results.innerHTML += `<p>✅ Perfil verificado: ${profileData.email}</p>`;
+                } else {
+                    results.innerHTML += '<p>❌ Error verificando perfil</p>';
+                }
+
+                // Paso 3: Probar dashboard API
+                const dashboardResponse = await fetch('https://nomina.agentesia.cloud/api/dashboard/stats', {
+                    credentials: 'include'
+                });
+
+                const dashboardData = await dashboardResponse.json();
+                console.log('Dashboard response:', dashboardData);
+
+                if (dashboardData.success && dashboardData.data) {
+                    results.innerHTML += `<p>✅ Dashboard API funciona: ${dashboardData.data.totalEmpleados} empleados</p>`;
+                } else {
+                    results.innerHTML += '<p>❌ Error en dashboard API</p>';
+                }
+
+                // Paso 4: Redirigir al dashboard
+                results.innerHTML += '<p><a href="https://nomina.agentesia.cloud/dashboard" target="_blank">Ir al Dashboard</a></p>';
+
+            } catch (error) {
+                console.error('Error:', error);
+                results.innerHTML += `<p>❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        // Auto-ejecutar test
+        testLogin();
+    </script>
+</body>
+</html>

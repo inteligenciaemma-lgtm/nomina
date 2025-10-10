@@ -1,0 +1,108 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ConfiguracionLegal {
+  id                    String   @id @default(cuid())
+  ano                   Int      @unique
+  smlv                  Decimal  @db.Decimal(12,2)
+  auxilioTransporte     Decimal  @db.Decimal(12,2)
+  uvt                   Decimal  @db.Decimal(12,2)
+  vigente               Boolean  @default(false)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+}
+
+model Empleado {
+  id                    String   @id @default(cuid())
+  identificacion        String   @unique
+  tipoIdentificacion    String
+  nombres               String
+  apellidos             String
+  fechaNacimiento       DateTime
+  fechaIngreso          DateTime
+  cargo                 String
+  salarioBase           Decimal  @db.Decimal(12,2)
+  tipoContrato          String
+  centroCosto           String
+  eps                   String
+  afp                   String
+  ccf                   String
+  nivelRiesgoARL        Int
+  activo                Boolean  @default(true)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  liquidacionesNomina   LiquidacionNomina[]
+}
+
+model PeriodoNomina {
+  id                    String   @id @default(cuid())
+  ano                   Int
+  mes                   Int
+  tipo                  String   @default("MENSUAL")
+  fechaInicio           DateTime
+  fechaFin              DateTime
+  fechaPago             DateTime
+  estado                String   @default("BORRADOR")
+  totalDevengado        Decimal  @default(0) @db.Decimal(15,2)
+  totalDeducciones      Decimal  @default(0) @db.Decimal(15,2)
+  totalNeto             Decimal  @default(0) @db.Decimal(15,2)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  liquidacionesNomina   LiquidacionNomina[]
+
+  @@unique([ano, mes, tipo])
+}
+
+model LiquidacionNomina {
+  id                    String   @id @default(cuid())
+  empleadoId            String
+  periodoId             String
+  salarioBase           Decimal  @db.Decimal(12,2)
+  diasTrabajados        Int      @default(30)
+  totalDevengado        Decimal  @default(0) @db.Decimal(12,2)
+  totalDeducciones      Decimal  @default(0) @db.Decimal(12,2)
+  netoAPagar            Decimal  @default(0) @db.Decimal(12,2)
+  costoTotal            Decimal  @default(0) @db.Decimal(12,2)
+  estado                String   @default("BORRADOR")
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  empleado              Empleado @relation(fields: [empleadoId], references: [id])
+  periodo               PeriodoNomina @relation(fields: [periodoId], references: [id])
+
+  @@unique([empleadoId, periodoId])
+}
+
+model Usuario {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  password              String
+  nombre                String
+  role                  Role     @default(EMPLEADO)
+  activo                Boolean  @default(true)
+  ultimoAcceso          DateTime?
+  refreshToken          String?
+  refreshTokenExpira    DateTime?
+  intentosFallidos      Int      @default(0)
+  bloqueadoHasta        DateTime?
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  @@map("usuarios")
+}
+
+enum Role {
+  ADMIN
+  CONTADOR
+  RH
+  EMPLEADO
+}

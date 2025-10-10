@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login Test</title>
+</head>
+<body>
+    <h1>Testing Login Form</h1>
+    <p>If you can see this, the server is working.</p>
+    <p>The login form fix included:</p>
+    <ul>
+        <li>Fixed React hydration issue with password visibility toggle</li>
+        <li>Added useEffect to prevent hydration mismatch</li>
+        <li>The form should now be visible with proper styling</li>
+    </ul>
+    <script>
+        // Test if login page loads
+        fetch('https://nomina.agentesia.cloud/login')
+            .then(response => response.text())
+            .then(html => {
+                document.body.innerHTML += '<h2>Login Page Content:</h2><pre>' +
+                    html.substring(0, 500) + '...</pre>';
+            })
+            .catch(error => {
+                document.body.innerHTML += '<p>Error loading login: ' + error.message + '</p>';
+            });
+    </script>
+</body>
+</html>

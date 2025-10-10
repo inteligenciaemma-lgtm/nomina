@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auth Test</title>
+</head>
+<body>
+    <h1>Testing Authentication</h1>
+    <div id="result"></div>
+
+    <script>
+    async function testAuth() {
+        try {
+            // Test login
+            const loginResponse = await fetch('https://nomina.agentesia.cloud/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: 'admin@nomina.com',
+                    password: 'admin123'
+                })
+            });
+
+            const loginData = await loginResponse.json();
+            document.getElementById('result').innerHTML += '<p>Login Response: ' + JSON.stringify(loginData) + '</p>';
+
+            if (loginData.accessToken) {
+                // Test profile
+                const profileResponse = await fetch('https://nomina.agentesia.cloud/api/auth/profile', {
+                    headers: {
+                        'Authorization': 'Bearer ' + loginData.accessToken
+                    }
+                });
+
+                const profileData = await profileResponse.json();
+                document.getElementById('result').innerHTML += '<p>Profile Response: ' + JSON.stringify(profileData) + '</p>';
+            }
+        } catch (error) {
+            document.getElementById('result').innerHTML += '<p>Error: ' + error.message + '</p>';
+        }
+    }
+
+    testAuth();
+    </script>
+</body>
+</html>

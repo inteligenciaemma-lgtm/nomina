@@ -1,0 +1,16 @@
+{
+  "name": "backend-simple",
+  "version": "1.0.0",
+  "description": "Backend simplificado para nómina",
+  "main": "backend-simplificado.js",
+  "scripts": {
+    "start": "node backend-simplificado.js",
+    "dev": "node backend-simplificado.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "jsonwebtoken": "^9.0.2",
+    "cookie-parser": "^1.4.6"
+  }
+}

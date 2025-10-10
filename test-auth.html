@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Authentication Flow Test</h1>
+
+    <div class="section info">
+        <h2>Environment Check</h2>
+        <p><strong>Frontend URL:</strong> <span id="frontend-url"></span></p>
+        <p><strong>Backend URL:</strong> <span id="backend-url"></span></p>
+        <p><strong>Current Domain:</strong> <span id="current-domain"></span></p>
+    </div>
+
+    <div class="section">
+        <h2>1. Test Login</h2>
+        <button onclick="testLogin()">Test Login with admin@nomina.com</button>
+        <div id="login-result"></div>
+    </div>
+
+    <div class="section">
+        <h2>2. Check Tokens</h2>
+        <button onclick="checkTokens()">Check Stored Tokens</button>
+        <div id="tokens-result"></div>
+    </div>
+
+    <div class="section">
+        <h2>3. Test Profile</h2>
+        <button onclick="testProfile()">Test Profile API</button>
+        <div id="profile-result"></div>
+    </div>
+
+    <div class="section">
+        <h2>4. Test Dashboard</h2>
+        <button onclick="window.open('https://nomina.agentesia.cloud/dashboard', '_blank')">Open Dashboard</button>
+    </div>
+
+    <script>
+        // Set environment info
+        document.getElementById('frontend-url').textContent = window.location.origin;
+        document.getElementById('backend-url').textContent = 'https://nomina.agentesia.cloud/api';
+        document.getElementById('current-domain').textContent = window.location.hostname;
+
+        const API_URL = 'https://nomina.agentesia.cloud/api';
+
+        async function testLogin() {
+            const resultDiv = document.getElementById('login-result');
+            resultDiv.innerHTML = '<p>Testing login...</p>';
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'admin@nomina.com',
+                        password: 'admin123'
+                    }),
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                resultDiv.innerHTML = `
+                    <h3>Response Status: ${response.status}</h3>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                    <p>Check cookies in Application tab of DevTools</p>
+                `;
+
+                if (data.success && data.data?.accessToken) {
+                    // Store in localStorage for testing
+                    localStorage.setItem('access_token', data.data.accessToken);
+                    localStorage.setItem('refresh_token', data.data.refreshToken);
+                    resultDiv.className = 'section success';
+                    resultDiv.innerHTML += '<p>✅ Tokens stored in localStorage for testing</p>';
+                } else {
+                    resultDiv.className = 'section error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>❌ Error: ${error.message}</p>`;
+                resultDiv.className = 'section error';
+            }
+        }
+
+        async function checkTokens() {
+            const resultDiv = document.getElementById('tokens-result');
+
+            const localStorageToken = localStorage.getItem('access_token');
+            const localStorageRefresh = localStorage.getItem('refresh_token');
+
+            // Get cookies
+            const cookies = document.cookie.split(';').reduce((acc, cookie) => {
+                const [name, value] = cookie.trim().split('=');
+                acc[name] = value;
+                return acc;
+            }, {});
+
+            resultDiv.innerHTML = `
+                <h3>Token Storage:</h3>
+                <p><strong>localStorage access_token:</strong> ${localStorageToken ? '✅ Present' : '❌ Missing'}</p>
+                <p><strong>localStorage refresh_token:</strong> ${localStorageRefresh ? '✅ Present' : '❌ Missing'}</p>
+                <p><strong>Cookie accessToken:</strong> ${cookies.accessToken ? '✅ Present' : '❌ Missing'}</p>
+                <p><strong>Cookie refreshToken:</strong> ${cookies.refreshToken ? '✅ Present' : '❌ Missing'}</p>
+                <p><strong>Cookie user_role:</strong> ${cookies.user_role || 'Not set'}</p>
+            `;
+        }
+
+        async function testProfile() {
+            const resultDiv = document.getElementById('profile-result');
+            resultDiv.innerHTML = '<p>Testing profile...</p>';
+
+            const token = localStorage.getItem('access_token');
+
+            try {
+                const response = await fetch(`${API_URL}/auth/profile`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token && { 'Authorization': `Bearer ${token}` })
+                    },
+                    credentials: 'include'
+                });
+
+                const data = await response.json();
+
+                resultDiv.innerHTML = `
+                    <h3>Profile Response Status: ${response.status}</h3>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+
+                if (response.ok) {
+                    resultDiv.className = 'section success';
+                } else {
+                    resultDiv.className = 'section error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p>❌ Error: ${error.message}</p>`;
+                resultDiv.className = 'section error';
+            }
+        }
+
+        // Check tokens on load
+        checkTokens();
+    </script>
+</body>
+</html>
